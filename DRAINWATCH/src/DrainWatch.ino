@@ -1,42 +1,39 @@
 /*
-  DRAINWATCH - Smart Drainage Blockage Detection and Early Warning System
-  Team: ELIXORA
-  Controller: Arduino Uno
-  Sensors: 2 x HC-SR04
+  DRAINWATCH
+  Smart Drainage Blockage Detection and Early Warning System
+  Team: ELIXORA | Controller: Arduino Uno | Sensors: 2 x HC-SR04
 
-  IMPORTANT:
-  This is the program as documented in the project report.
-  The report uses DANGER_DISTANCE = 0 cm. Since valid readings must be > 0,
-  the danger branch cannot be reached by a valid reading. For a three-state
-  demonstration, change it to a suitable positive value (for example 5 cm),
-  after testing and calibrating for your model.
+  This is an educational water-level monitoring prototype.
+  The example thresholds below must be calibrated for the physical model.
+  They are not universal drainage safety limits.
 */
 
-// Ultrasonic Sensor 1
+// Ultrasonic sensor pins
 #define TRIG1 2
 #define ECHO1 3
-
-// Ultrasonic Sensor 2
 #define TRIG2 4
 #define ECHO2 5
 
-// LEDs
+// Indicator and buzzer pins
 #define RED_LED 8
 #define YELLOW_LED 9
 #define GREEN_LED 10
-
-// Buzzer
 #define BUZZER 11
 
-// Distance thresholds (cm)
-#define DANGER_DISTANCE 0
-#define WARNING_DISTANCE 10
+// Example thresholds in centimetres.
+// A smaller sensor-to-water distance means a higher water level.
+const float DANGER_DISTANCE_CM = 5.0;
+const float WARNING_DISTANCE_CM = 10.0;
 
-float distance1, distance2;
+// HC-SR04 practical measurement range (approximate; check your module).
+const float MIN_VALID_DISTANCE_CM = 2.0;
+const float MAX_VALID_DISTANCE_CM = 400.0;
+const unsigned long ECHO_TIMEOUT_US = 30000UL;
 
-// Measure distance using an HC-SR04 sensor.
-// Returns -1 when no echo is received before timeout.
-float getDistance(int trigPin, int echoPin)
+float distance1 = -1.0;
+float distance2 = -1.0;
+
+float readDistanceCm(int trigPin, int echoPin)
 {
   digitalWrite(trigPin, LOW);
   delayMicroseconds(2);
@@ -45,17 +42,30 @@ float getDistance(int trigPin, int echoPin)
   delayMicroseconds(10);
   digitalWrite(trigPin, LOW);
 
-  long duration = pulseIn(echoPin, HIGH, 30000);
+  unsigned long duration = pulseIn(echoPin, HIGH, ECHO_TIMEOUT_US);
 
   if (duration == 0)
   {
-    return -1;
+    return -1.0; // No echo received before timeout
   }
 
-  return duration * 0.0343 / 2;
+  float distance = (duration * 0.0343) / 2.0;
+
+  if (distance < MIN_VALID_DISTANCE_CM ||
+      distance > MAX_VALID_DISTANCE_CM)
+  {
+    return -1.0; // Outside the approximate usable sensor range
+  }
+
+  return distance;
 }
 
-// Turn off all indicators before selecting the current status.
+bool isValidDistance(float distance)
+{
+  return distance >= MIN_VALID_DISTANCE_CM &&
+         distance <= MAX_VALID_DISTANCE_CM;
+}
+
 void resetIndicators()
 {
   digitalWrite(RED_LED, LOW);
@@ -64,13 +74,27 @@ void resetIndicators()
   digitalWrite(BUZZER, LOW);
 }
 
+void printReading(const char *label, float distance)
+{
+  Serial.print(label);
+
+  if (isValidDistance(distance))
+  {
+    Serial.print(distance, 1);
+    Serial.println(" cm");
+  }
+  else
+  {
+    Serial.println("NO VALID ECHO");
+  }
+}
+
 void setup()
 {
   Serial.begin(9600);
 
   pinMode(TRIG1, OUTPUT);
   pinMode(ECHO1, INPUT);
-
   pinMode(TRIG2, OUTPUT);
   pinMode(ECHO2, INPUT);
 
@@ -79,59 +103,61 @@ void setup()
   pinMode(GREEN_LED, OUTPUT);
   pinMode(BUZZER, OUTPUT);
 
+  digitalWrite(TRIG1, LOW);
+  digitalWrite(TRIG2, LOW);
   resetIndicators();
 
-  Serial.println("DRAINWATCH SYSTEM STARTED");
+  Serial.println();
+  Serial.println("==================================");
+  Serial.println("       DRAINWATCH STARTED");
+  Serial.println("==================================");
+  Serial.println("Serial baud rate: 9600");
+  Serial.println("Thresholds: Danger <= 5 cm; Warning <= 10 cm");
+  Serial.println("Calibrate thresholds for your model.");
 }
 
 void loop()
 {
-  // Read both sensors
-  distance1 = getDistance(TRIG1, ECHO1);
+  // Read sensors separately to reduce ultrasonic cross-talk.
+  distance1 = readDistanceCm(TRIG1, ECHO1);
   delay(60);
-  distance2 = getDistance(TRIG2, ECHO2);
+  distance2 = readDistanceCm(TRIG2, ECHO2);
 
-  // Display readings
-  Serial.print("Sensor 1: ");
-  Serial.print(distance1);
-  Serial.print(" cm | Sensor 2: ");
-  Serial.print(distance2);
-  Serial.println(" cm");
+  bool sensor1Valid = isValidDistance(distance1);
+  bool sensor2Valid = isValidDistance(distance2);
 
   resetIndicators();
 
-  // Check sensor readings
-  bool sensor1Valid = distance1 > 0;
-  bool sensor2Valid = distance2 > 0;
+  Serial.println();
+  printReading("Sensor 1: ", distance1);
+  printReading("Sensor 2: ", distance2);
 
-  // Both sensors failed
-  if (!sensor1Valid && !sensor2Valid)
-  {
-    Serial.println("SENSOR ERROR - CHECK CONNECTIONS");
-  }
-
-  // Danger condition
-  else if ((sensor1Valid && distance1 <= DANGER_DISTANCE) ||
-           (sensor2Valid && distance2 <= DANGER_DISTANCE))
+  // A valid danger reading has the highest priority.
+  if ((sensor1Valid && distance1 <= DANGER_DISTANCE_CM) ||
+      (sensor2Valid && distance2 <= DANGER_DISTANCE_CM))
   {
     digitalWrite(RED_LED, HIGH);
     digitalWrite(BUZZER, HIGH);
-    Serial.println("DANGER! POSSIBLE DRAIN BLOCKAGE");
+    Serial.println("DANGER: WATER LEVEL ABOVE DANGER THRESHOLD");
   }
-
-  // Warning condition
-  else if ((sensor1Valid && distance1 <= WARNING_DISTANCE) ||
-           (sensor2Valid && distance2 <= WARNING_DISTANCE))
+  // A failed sensor means monitoring is incomplete.
+  else if (!sensor1Valid || !sensor2Valid)
   {
     digitalWrite(YELLOW_LED, HIGH);
-    Serial.println("WARNING! WATER LEVEL RISING");
+    Serial.println("SENSOR WARNING: CHECK SENSOR AND CONNECTIONS");
+    Serial.println("Monitoring is degraded; do not assume normal status.");
   }
-
-  // Normal condition
-  else if (sensor1Valid && sensor2Valid)
+  // Either sensor can trigger a water-level warning.
+  else if (distance1 <= WARNING_DISTANCE_CM ||
+           distance2 <= WARNING_DISTANCE_CM)
+  {
+    digitalWrite(YELLOW_LED, HIGH);
+    Serial.println("WARNING: WATER LEVEL NEAR WARNING THRESHOLD");
+  }
+  else
   {
     digitalWrite(GREEN_LED, HIGH);
-    Serial.println("DRAIN STATUS: NORMAL");
+    Serial.println("STATUS: NORMAL");
   }
 
   delay(500);
