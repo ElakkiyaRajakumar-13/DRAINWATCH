@@ -5,6 +5,16 @@
 
 DRAINWATCH is an Arduino Uno-based educational prototype that uses two HC-SR04 ultrasonic sensors to monitor water-surface distance at two points and provide local LED, buzzer, and Serial Monitor alerts.
 
+## Project gallery
+
+### DRAINWATCH prototype setup
+
+![DRAINWATCH prototype setup](DRAINWATCH/images/prototype-setup.jpg)
+
+### Team working on the project
+
+![Team working on DRAINWATCH](DRAINWATCH/images/project-team-work.jpg)
+
 ## Project files
 
 The complete project is organized inside the [DRAINWATCH/](DRAINWATCH/) folder.
