@@ -157,7 +157,7 @@ The existing project documentation lists:
 - Kausika M S — 26CS175
 - Jayavarshini M E — 26MI018
 - Elakkiya R — 26IT041
-- Dharshini — 26IT036
+- Dharshini M — 26IT036
 
 **Before submission:** verify every member's spelling and register number against the official college records and the report. The repository documentation must match the approved team list.
 
