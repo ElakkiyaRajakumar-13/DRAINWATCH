@@ -36,6 +36,12 @@ The source currently defines DANGER_DISTANCE as 0 cm while treating readings gre
 
 This is an educational prototype, not a certified drainage safety system. It indicates water-level conditions; it does not directly detect the physical cause of a blockage. The standard HC-SR04 sensor is not waterproof. Keep electronics dry and do not deploy the prototype in a real drain without proper engineering design, protection, and validation.
 
-## Team
+## Team ELIXORA
 
-**ELIXORA** — KPR Institute of Engineering and Technology.
+**KPR Institute of Engineering and Technology**
+
+1. M Adhithi — 26CS011
+2. Kausika M S — 26CS175
+3. Jayavarshini M E — 26MI018
+4. Elakkiya R — 26IT041
+5. Dharshini M — 26IT036
